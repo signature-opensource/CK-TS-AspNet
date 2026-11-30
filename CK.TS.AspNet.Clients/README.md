@@ -17,19 +17,17 @@ a client is a bag of client features. A client application served by its party h
 
 ```jsonc
 "Local": { "PartyClient": {
-  "App":     { "NgApp": { "RequestPath": "/", "DevServerPort": 4200 }, "Hosting": true },
-  "MiniApp": { "NgApp": { "DevServerPort": 4201 }, "Hosting": { "UseDist": true, "StaticFiles": { "AssetsMaxAge": "01:00:00" } } } } }
+  "App":     { "TypeScript": true, "NgApp": { "RequestPath": "/", "DevServerPort": 4200 }, "Hosting": true },
+  "MiniApp": { "TypeScript": true, "NgApp": { "DevServerPort": 4201 }, "Hosting": { "UseDist": true, "StaticFiles": { "AssetsMaxAge": "01:00:00" } } } } }
 ```
 
 The "Hosting" feature requires the "HttpEndpoint" feature of its party (its endpoint serves the client) and the web
 build of the client (`[Requires<HttpEndpointFeatureDriver, IWebAppBuild>]`). Its
-[`HostingClientFeatureDriver`](HostingClientFeature.cs) creates it for a client application of the `ClientDirectory`
-(see [CK.TypeScript](https://github.com/signature-opensource/CK-TypeScript/blob/stable/CK.TypeScript/README.md#client-applications)):
+[`HostingClientFeatureDriver`](HostingClientFeature.cs) creates it:
 
-- **its request path and its dev server port** are the web build's (the compile time model of "NgApp",
-  `TypeScriptClientCompileConfiguration` of CK.TypeScript): they come from the build (`HostingClientFeature.Info`, a
-  `ClientInfo`). The `RequestPath` is optional: `/{kebab-name}` by default, `/` for the default client application
-  (`/mini-app` for the MiniApp);
+- **its request path and its dev server port** are the web build's (`IWebAppBuild.RequestPath`,
+  `IWebAppBuild.DevServerPort`: the model of "NgApp", burnt by the build). The `RequestPath` is optional:
+  `/{kebab-name}` by default, `/` for the default client application (`/mini-app` for the MiniApp);
 - **its keys** are its model, `HostingConfiguration` (`UseDist`), and its options (the `StaticFiles` option, below); any
   other key is an error;
 - it gives the request path of the client in the description of its party;
@@ -134,7 +132,8 @@ Center) target them (`PartyDescription.GetClientApplicationUrl`).
 
 ## Requires.
 
-- [CK.TypeScript](https://github.com/signature-opensource/CK-TypeScript/blob/stable/CK.TypeScript/README.md) for the `ClientDirectory`.
+- [CK.TypeScript](https://github.com/signature-opensource/CK-TypeScript/blob/stable/CK.TypeScript/README.md) for the client
+  applications of the host (the `$StObjGen/Clients.props` that its engine writes and that the publication reads).
 - [CK.AspNet](https://github.com/signature-opensource/CK-AspNet/blob/stable/CK.AspNet/README.md#the-enable-convention-and-the-contributions-of-the-packages)
   for the "Enable" convention and the contributions.
 - [CK.AppIdentity.PartyClient](https://github.com/signature-opensource/CK-AppIdentity/blob/stable/CK.AppIdentity.PartyClient/README.md)

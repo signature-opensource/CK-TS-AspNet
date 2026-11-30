@@ -35,7 +35,7 @@ public sealed class ClientsDevRunningStatusContributor : IDevRunningStatusContri
 
     sealed class Client
     {
-        public required ClientInfo Info { get; init; }
+        public required HostingClientFeature Hosting { get; init; }
         public required bool UseDist { get; init; }
         public bool Serving { get; set; }
         public string? Error { get; set; }
@@ -51,13 +51,13 @@ public sealed class ClientsDevRunningStatusContributor : IDevRunningStatusContri
     }
 
     // Called by MapClients for each client application it serves (once per web application: the first one wins).
-    internal void OnMapped( ClientInfo client, bool useDist )
+    internal void OnMapped( HostingClientFeature client, bool useDist )
     {
         Action? onChanged;
         lock( _lock )
         {
-            if( _clients.Any( c => c.Info.Name == client.Name ) ) return;
-            _clients.Add( new Client { Info = client, UseDist = useDist, Serving = useDist } );
+            if( _clients.Any( c => c.Hosting.Name == client.Name ) ) return;
+            _clients.Add( new Client { Hosting = client, UseDist = useDist, Serving = useDist } );
             onChanged = _onChanged;
             if( onChanged != null ) EnsureProbe();
         }
@@ -65,12 +65,12 @@ public sealed class ClientsDevRunningStatusContributor : IDevRunningStatusContri
     }
 
     // Called by the DevServer when the dev server of a mapped client application exits while the host runs.
-    internal void OnFailed( ClientInfo client, string error )
+    internal void OnFailed( HostingClientFeature client, string error )
     {
         Action? onChanged;
         lock( _lock )
         {
-            var c = _clients.FirstOrDefault( c => c.Info.Name == client.Name );
+            var c = _clients.FirstOrDefault( c => c.Hosting.Name == client.Name );
             if( c == null ) return;
             c.Serving = false;
             c.Error = error;
@@ -103,9 +103,9 @@ public sealed class ClientsDevRunningStatusContributor : IDevRunningStatusContri
             foreach( var c in _clients )
             {
                 writer.WriteStartObject();
-                writer.WriteString( "Name", c.Info.Name );
-                writer.WriteString( "RequestPath", c.Info.RequestPath );
-                writer.WriteNumber( "DevServerPort", c.Info.DevServerPort );
+                writer.WriteString( "Name", c.Hosting.Name );
+                writer.WriteString( "RequestPath", c.Hosting.RequestPath );
+                writer.WriteNumber( "DevServerPort", c.Hosting.DevServerPort );
                 writer.WriteBoolean( "UseDist", c.UseDist );
                 writer.WriteBoolean( "Serving", c.Serving );
                 if( c.Error != null ) writer.WriteString( "Error", c.Error );
@@ -135,7 +135,7 @@ public sealed class ClientsDevRunningStatusContributor : IDevRunningStatusContri
         bool changed = false;
         foreach( var c in waiting )
         {
-            if( IsListening( c.Info.DevServerPort ) )
+            if( IsListening( c.Hosting.DevServerPort ) )
             {
                 lock( _lock )
                 {

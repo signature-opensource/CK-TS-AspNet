@@ -21,7 +21,7 @@ public static class ClientsApplicationExtensions
     /// (the default one, served at "/", is mapped last):
     /// <list type="bullet">
     ///   <item>
-    ///   In Development, by its dev server: the host starts it (its web build's <see cref="IWebAppBuild.GetDevServerStart"/> on its <see cref="ClientInfo.DevServerPort"/>, stopped
+    ///   In Development, by its dev server: the host starts it (its web build's <see cref="IWebAppBuild.GetDevServerStart"/> on its <see cref="IWebAppBuild.DevServerPort"/>, stopped
     ///   with the host) unless something already listens on this port, and forwards to it what the host doesn't handle under the
     ///   request path: the host stays the origin. A dev server that exits while the host runs is an error (its exit code and its
     ///   last output lines), that the running status reports (<see cref="ClientsDevRunningStatusContributor"/>).
@@ -75,28 +75,27 @@ public static class ClientsApplicationExtensions
                      ?? [];
         foreach( var hosting in hosted )
         {
-            var client = hosting.Info;
             // The default client application ("/") has an empty path prefix.
             var requestPath = hosting.RequestPath.TrimEnd( '/' );
             var projectPath = Path.Combine( app.Environment.ContentRootPath, hosting.Build.ProjectPath );
             if( isDevelopment && !UseDist( monitor, app.Configuration, hosting ) )
             {
                 // Mapped first: the dev server can fail at once.
-                status?.OnMapped( client, useDist: false );
-                DevServer.EnsureRunning( monitor, app, client, hosting.Build, projectPath, status );
-                app.MapForwarder( $"{requestPath}/{{**catch-all}}", $"http://localhost:{client.DevServerPort}" )
+                status?.OnMapped( hosting, useDist: false );
+                DevServer.EnsureRunning( monitor, app, hosting, projectPath, status );
+                app.MapForwarder( $"{requestPath}/{{**catch-all}}", $"http://localhost:{hosting.DevServerPort}" )
                    .Add( b => ((RouteEndpointBuilder)b).Order = int.MaxValue );
             }
-            else if( MapDist( monitor, app, client, hosting.StaticFiles, requestPath, Path.Combine( projectPath, hosting.Build.OutputPath ) ) )
+            else if( MapDist( monitor, app, hosting, requestPath, Path.Combine( projectPath, hosting.Build.OutputPath ) ) )
             {
-                status?.OnMapped( client, useDist: true );
+                status?.OnMapped( hosting, useDist: true );
             }
         }
     }
 
     static bool UseDist( IStaticLogger monitor, IConfiguration configuration, HostingClientFeature hosting )
     {
-        var client = hosting.Info;
+        var client = hosting;
         var key = $"Clients:{client.Name}:UseDist";
         var value = configuration[key];
         if( value == null )
@@ -110,8 +109,9 @@ public static class ClientsApplicationExtensions
         return hosting.UseDist;
     }
 
-    static bool MapDist( IStaticLogger monitor, WebApplication app, ClientInfo client, StaticFilesOption? staticFiles, string requestPath, string output )
+    static bool MapDist( IStaticLogger monitor, WebApplication app, HostingClientFeature client, string requestPath, string output )
     {
+        var staticFiles = client.StaticFiles;
         if( !Directory.Exists( output ) )
         {
             monitor.Warn( $"Client application '{client}' is not built ('{output}' not found): it is not served." );

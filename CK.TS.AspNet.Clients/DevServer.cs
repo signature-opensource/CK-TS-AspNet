@@ -25,11 +25,11 @@ static class DevServer
 
     internal static void EnsureRunning( IStaticLogger monitor,
                                         WebApplication app,
-                                        ClientInfo client,
-                                        CK.AppIdentity.IWebAppBuild build,
+                                        HostingClientFeature client,
                                         string projectPath,
                                         ClientsDevRunningStatusContributor? status )
     {
+        var build = client.Build;
         var port = client.DevServerPort;
         if( ClientsDevRunningStatusContributor.IsListening( port ) )
         {

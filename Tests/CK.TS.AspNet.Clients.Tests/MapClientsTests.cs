@@ -23,40 +23,45 @@ namespace CK.TypeScript.Tests;
 [TestFixture]
 public class MapClientsTests
 {
+    // The web builds of the client applications of the current test (what the build of "NgApp" burns).
+    static readonly Dictionary<string, (NormalizedPath ProjectPath, string RequestPath, int DevServerPort)> _builds = new();
+
     /// <summary>
-    /// A web build ("TestBuild") that stands for "NgApp" (CK.TS.Angular): the client application of the ClientDirectory.
+    /// A web build ("TestBuild") that stands for "NgApp" (CK.TS.Angular): its project, its request path and its dev
+    /// server port are the ones of the test.
     /// </summary>
     [PartyClientFeature( "TestBuild", TypeActivation.Optional )]
-    [CompileConfiguration<CK.Setup.TypeScriptClientCompileConfiguration>]
     public sealed class TestBuildClientFeature : ClientFeature, IWebAppBuild
     {
-        public TestBuildClientFeature( PartyClient client, ImmutableConfigurationSection configuration, ClientInfo info )
+        public TestBuildClientFeature( PartyClient client, ImmutableConfigurationSection configuration )
             : base( client, configuration )
         {
-            Info = info;
         }
 
-        public ClientInfo Info { get; }
+        public NormalizedPath ProjectPath => _builds[Client.Name].ProjectPath;
 
-        public NormalizedPath ProjectPath => Info.ProjectPath;
+        public NormalizedPath OutputPath => new NormalizedPath( "dist" ).AppendPart( Client.Name ).AppendPart( "browser" );
 
-        public NormalizedPath OutputPath => Info.OutputPath;
+        public string RequestPath => _builds[Client.Name].RequestPath;
+
+        public int DevServerPort => _builds[Client.Name].DevServerPort;
 
         public System.Diagnostics.ProcessStartInfo GetDevServerStart( string yarnPath, int port ) => new( "node", $"\"{yarnPath}\" ng serve --port {port}" );
     }
 
     public sealed class TestBuildClientFeatureDriver : ClientFeatureDriver<TestBuildClientFeature>
     {
-        readonly ClientDirectory _directory;
-
-        public TestBuildClientFeatureDriver( ClientDirectory directory ) => _directory = directory;
-
         protected override TestBuildClientFeature? Create( IActivityMonitor monitor, PartyClient client, ImmutableConfigurationSection configuration )
-            => new( client, configuration, _directory.Clients.Single( c => c.Name == client.Name ) );
+            => new( client, configuration );
     }
 
     // The maps whose MiniApp uses its dist ("Hosting:UseDist": true).
     static readonly Dictionary<IStObjMap, bool> _miniAppUseDist = new();
+
+    // The project of a client application: under the content root (the test project folder), relative.
+    static NormalizedPath Relative( NormalizedPath project ) => project.StartsWith( TestHelper.TestProjectFolder )
+                                                                    ? project.RemovePrefix( TestHelper.TestProjectFolder )
+                                                                    : project;
 
     static void CreateBuiltClient( NormalizedPath projectPath, string name, string content )
     {
@@ -77,8 +82,7 @@ public class MapClientsTests
         // Its assembly is in the bin folder of the tests.
         configuration.FirstBinPath.Path = TestHelper.BinFolder;
         configuration.FirstBinPath.Assemblies.Add( AspNetServerTestHelperExtensions.HttpEndpointAssembly );
-        configuration.FirstBinPath.Types.Add( typeof( ClientDirectory ),
-                                              typeof( ClientsHosting ),
+        configuration.FirstBinPath.Types.Add( typeof( ClientsHosting ),
                                               typeof( ClientsDevRunningStatusContributor ),
                                               typeof( PartyComponentDirectory ),
                                               typeof( HostingClientFeatureDriver ),
@@ -88,21 +92,9 @@ public class MapClientsTests
                                               typeof( TestBuildClientFeature ),
                                               typeof( StaticFilesOption ),
                                               typeof( PartyClientFeatureDriver ) );
-        configuration.EnsureAspect<TypeScriptAspectConfiguration>();
-        var app = configuration.FirstBinPath.EnsureAspect<TypeScriptBinPathAspectConfiguration>();
-        app.Name = "App";
-        app.Kind = ClientKind.DefaultApp;
-        app.DevServerPort = appPort;
-        app.TargetProjectPath = root.AppendPart( "App" );
-        app.IntegrationMode = CKGenIntegrationMode.None;
-        app.AddOtherConfiguration( new TypeScriptBinPathAspectConfiguration
-        {
-            Name = "MiniApp",
-            Kind = ClientKind.App,
-            DevServerPort = miniAppPort,
-            TargetProjectPath = root.AppendPart( "MiniApp" ),
-            IntegrationMode = CKGenIntegrationMode.None
-        } );
+        _builds.Clear();
+        _builds["App"] = (Relative( root.AppendPart( "App" ) ), "/", appPort);
+        _builds["MiniApp"] = (Relative( root.AppendPart( "MiniApp" ) ), "/mini-app", miniAppPort);
         var map = (await configuration.RunSuccessfullyAsync()).LoadMap();
         CreateBuiltClient( root.AppendPart( "App" ), "App", "THE-APP" );
         CreateBuiltClient( root.AppendPart( "MiniApp" ), "MiniApp", "THE-MINI-APP" );
@@ -207,24 +199,6 @@ public class MapClientsTests
     {
         var map = await CreateMapAsync( TestHelper.CleanupFolder( TestHelper.GetTypeScriptGeneratedOnlyTargetProjectPath(), false ), 4200, 4201 );
         await Should.ThrowAsync<Exception>( () => map.CreateRunningAspNetServerAsync( identity: c => c["Local:PartyClient:App:Hosting"] = "true" ) );
-    }
-
-    [Test]
-    public async Task a_compile_time_key_of_a_client_is_unknown_at_run_time_Async()
-    {
-        // The request path and the dev server port are the web build's (its compile time model): the host's
-        // "appsettings.json" never has them (they are described in its "architecture.md"). In a run time configuration,
-        // they are unknown keys: an error in strict mode.
-        var map = await CreateMapAsync( TestHelper.CleanupFolder( TestHelper.GetTypeScriptGeneratedOnlyTargetProjectPath(), false ), 4200, 4201 );
-        using var logs = CK.Monitoring.GrandOutput.Default!.CreateMemoryCollector( 5000 );
-        await Should.ThrowAsync<Exception>( () => map.CreateRunningAspNetServerAsync( identity: c =>
-        {
-            c["StrictConfigurationMode"] = "true";
-            c["StoreRootPath"] = Path.Combine( Path.GetTempPath(), "CK-TS-AspNet-Clients-Tests-Strict" );
-            c["Local:PartyClient:App:TestBuild:DevServerPort"] = "4200";
-            c["Local:PartyClient:App:Hosting"] = "true";
-        } ) );
-        logs.ExtractCurrentTexts().ShouldContain( t => t.Contains( "Unknown key" ) && t.Contains( "Local:PartyClient:App:TestBuild:DevServerPort" ) );
     }
 
     [Test]
