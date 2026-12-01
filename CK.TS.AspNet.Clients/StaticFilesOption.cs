@@ -49,7 +49,7 @@ namespace CK.TypeScript;
 /// }
 /// </code>
 /// </summary>
-[PartyClientFeatureOption( "StaticFiles", TypeActivation.ByDefault )]
+[PartyClientFeatureOption( "StaticFiles", OptOut = true )]
 public sealed partial class StaticFilesOption : HostingClientOption
 {
     const string _noCache = "no-cache";

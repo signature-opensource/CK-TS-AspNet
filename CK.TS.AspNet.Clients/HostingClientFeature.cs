@@ -15,7 +15,7 @@ namespace CK.TypeScript;
 /// </para>
 /// </summary>
 [Requires<HttpEndpointFeatureDriver, IWebAppBuild>]
-[PartyClientFeature( "Hosting", TypeActivation.Optional )]
+[PartyClientFeature( "Hosting" )]
 public sealed class HostingClientFeature : ClientFeature
 {
     /// <summary>

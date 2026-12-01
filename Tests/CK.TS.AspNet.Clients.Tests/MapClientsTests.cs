@@ -30,7 +30,7 @@ public class MapClientsTests
     /// A web build ("TestBuild") that stands for "NgApp" (CK.TS.Angular): its project, its request path and its dev
     /// server port are the ones of the test.
     /// </summary>
-    [PartyClientFeature( "TestBuild", TypeActivation.Optional )]
+    [PartyClientFeature( "TestBuild" )]
     public sealed class TestBuildClientFeature : ClientFeature, IWebAppBuild
     {
         public TestBuildClientFeature( PartyClient client, ImmutableConfigurationSection configuration )
