@@ -302,11 +302,17 @@ public class MapClientsTests
     public async Task an_invalid_StaticFiles_option_is_an_error_Async( string key, string value )
     {
         var map = await CreateMapAsync( TestHelper.CleanupFolder( TestHelper.GetTypeScriptGeneratedOnlyTargetProjectPath(), false ), 4200, 4201 );
+        using var logs = CK.Monitoring.GrandOutput.Default!.CreateMemoryCollector( 5000 );
         await Should.ThrowAsync<Exception>( () => map.CreateRunningAspNetServerAsync( identity: c =>
         {
+            // Its model is StaticFilesConfiguration: an unknown key is a configuration problem as any other (in the "#Dev"
+            // environment, it is a warning): strict mode, with a store that only the current user can write.
+            c["StrictConfigurationMode"] = "true";
+            c["StoreRootPath"] = Path.Combine( Path.GetTempPath(), "CK-TS-AspNet-Clients-Tests-Strict" );
             c["Local:PartyClient:App:TestBuild"] = "true";
             c[$"Local:PartyClient:App:Hosting:StaticFiles:{key}"] = value;
         } ) );
+        logs.ExtractCurrentTexts().ShouldContain( t => t.Contains( "Local:PartyClient:App:Hosting:StaticFiles:" + key.Split( ':' )[0] ) );
     }
 
     [Test]

@@ -77,8 +77,8 @@ static class DevServer
                 if( lastLines.Count == LastLinesCount ) lastLines.Dequeue();
                 lastLines.Enqueue( line );
             }
-            if( isError ) monitor.Warn( $"[{client.Name}] {line}" );
-            else monitor.Info( $"[{client.Name}] {line}" );
+            if( isError ) monitor.Warn( $"[{client.Client.Name}] {line}" );
+            else monitor.Info( $"[{client.Client.Name}] {line}" );
         }
         process.OutputDataReceived += ( _, e ) => OnLine( e.Data, false );
         process.ErrorDataReceived += ( _, e ) => OnLine( e.Data, true );
@@ -94,7 +94,7 @@ static class DevServer
                 lock( lastLines ) lines = lastLines.ToArray();
                 var error = $"The dev server of the client application '{client}' (port {port}) exited (exit code {exitCode}).";
                 monitor.Error( error );
-                foreach( var line in lines ) monitor.Error( $"[{client.Name}] {line}" );
+                foreach( var line in lines ) monitor.Error( $"[{client.Client.Name}] {line}" );
                 status?.OnFailed( client, lines.Length > 0 ? $"{error}{Environment.NewLine}{string.Join( Environment.NewLine, lines )}" : error );
             }
             catch( Exception ex )

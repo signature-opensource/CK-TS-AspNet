@@ -51,13 +51,13 @@ public sealed class ClientsDevRunningStatusContributor : IDevRunningStatusContri
     }
 
     // Called by MapClients for each client application it serves (once per web application: the first one wins).
-    internal void OnMapped( HostingClientFeature client, bool useDist )
+    internal void OnMapped( HostingClientFeature hosting, bool useDist )
     {
         Action? onChanged;
         lock( _lock )
         {
-            if( _clients.Any( c => c.Hosting.Client.Name == client.Name ) ) return;
-            _clients.Add( new Client { Hosting = client, UseDist = useDist, Serving = useDist } );
+            if( _clients.Any( c => c.Hosting.Client.Name == hosting.Client.Name ) ) return;
+            _clients.Add( new Client { Hosting = hosting, UseDist = useDist, Serving = useDist } );
             onChanged = _onChanged;
             if( onChanged != null ) EnsureProbe();
         }
@@ -65,12 +65,12 @@ public sealed class ClientsDevRunningStatusContributor : IDevRunningStatusContri
     }
 
     // Called by the DevServer when the dev server of a mapped client application exits while the host runs.
-    internal void OnFailed( HostingClientFeature client, string error )
+    internal void OnFailed( HostingClientFeature hosting, string error )
     {
         Action? onChanged;
         lock( _lock )
         {
-            var c = _clients.FirstOrDefault( c => c.Hosting.Client.Name == client.Name );
+            var c = _clients.FirstOrDefault( c => c.Hosting.Client.Name == hosting.Client.Name );
             if( c == null ) return;
             c.Serving = false;
             c.Error = error;
