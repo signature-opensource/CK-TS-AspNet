@@ -33,8 +33,8 @@ public class MapClientsTests
     [PartyClientFeature( "TestBuild" )]
     public sealed class TestBuildClientFeature : ClientFeature, IWebAppBuild
     {
-        public TestBuildClientFeature( PartyClient client, ImmutableConfigurationSection configuration )
-            : base( client, configuration )
+        public TestBuildClientFeature( PartyClient client )
+            : base( client )
         {
         }
 
@@ -51,8 +51,8 @@ public class MapClientsTests
 
     public sealed class TestBuildClientFeatureDriver : ClientFeatureDriver<TestBuildClientFeature>
     {
-        protected override TestBuildClientFeature? Create( IActivityMonitor monitor, PartyClient client, ImmutableConfigurationSection configuration )
-            => new( client, configuration );
+        protected override TestBuildClientFeature? Create( IActivityMonitor monitor, PartyClient client )
+            => new( client );
     }
 
     // The maps whose MiniApp uses its dist ("Hosting:UseDist": true).

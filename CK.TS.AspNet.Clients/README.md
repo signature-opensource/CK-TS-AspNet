@@ -57,7 +57,8 @@ request path, the default one last:
 In Development, a client application whose `Hosting:UseDist` is true uses its built files too: this `UseDist` is
 its default (a client application nobody develops in this host), the host's configuration overrides it for a run:
 `Clients:UseDist=true` for all the client applications (a UI test, a backend-only debugging session),
-`Clients:{Name}:UseDist=true|false` for one of them (`dotnet run -- --Clients:MiniApp:UseDist=false`).
+`Clients:{Name}:UseDist=true|false` for one of them (`dotnet run -- --Clients:MiniApp:UseDist=false`). The
+`"Clients"` section is a host section (`[assembly: ConfigurationHostSection( "Clients" )]`): the tools know it.
 
 ## The publication builds them
 
@@ -87,7 +88,9 @@ It is enabled by default: without configuration, a client application has these 
   every file; `Content-Security-Policy: frame-ancestors 'none'` on the HTML files (the pages can't be framed). Only this
   directive: a full policy (the scripts, the inline styles) is the application's to write.
 
-Its section, "Local:PartyClient:{Name}:Hosting:StaticFiles", changes the defaults (any other key is an error):
+Its section, "Local:PartyClient:{Name}:Hosting:StaticFiles", changes the defaults. Its model is
+`StaticFilesConfiguration` (any other key, an invalid regular expression, a negative `AssetsMaxAge`, a `Cache-Control`
+or `Content-Security-Policy` header, an extension without its dot are errors):
 
 ```jsonc
 "MiniApp": {

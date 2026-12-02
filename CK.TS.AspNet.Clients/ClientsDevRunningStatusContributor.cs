@@ -56,7 +56,7 @@ public sealed class ClientsDevRunningStatusContributor : IDevRunningStatusContri
         Action? onChanged;
         lock( _lock )
         {
-            if( _clients.Any( c => c.Hosting.Name == client.Name ) ) return;
+            if( _clients.Any( c => c.Hosting.Client.Name == client.Name ) ) return;
             _clients.Add( new Client { Hosting = client, UseDist = useDist, Serving = useDist } );
             onChanged = _onChanged;
             if( onChanged != null ) EnsureProbe();
@@ -70,7 +70,7 @@ public sealed class ClientsDevRunningStatusContributor : IDevRunningStatusContri
         Action? onChanged;
         lock( _lock )
         {
-            var c = _clients.FirstOrDefault( c => c.Hosting.Name == client.Name );
+            var c = _clients.FirstOrDefault( c => c.Hosting.Client.Name == client.Name );
             if( c == null ) return;
             c.Serving = false;
             c.Error = error;
@@ -103,7 +103,7 @@ public sealed class ClientsDevRunningStatusContributor : IDevRunningStatusContri
             foreach( var c in _clients )
             {
                 writer.WriteStartObject();
-                writer.WriteString( "Name", c.Hosting.Name );
+                writer.WriteString( "Name", c.Hosting.Client.Name );
                 writer.WriteString( "RequestPath", c.Hosting.RequestPath );
                 writer.WriteNumber( "DevServerPort", c.Hosting.DevServerPort );
                 writer.WriteBoolean( "UseDist", c.UseDist );

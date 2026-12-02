@@ -95,8 +95,7 @@ public static class ClientsApplicationExtensions
 
     static bool UseDist( IStaticLogger monitor, IConfiguration configuration, HostingClientFeature hosting )
     {
-        var client = hosting;
-        var key = $"Clients:{client.Name}:UseDist";
+        var key = $"Clients:{hosting.Client.Name}:UseDist";
         var value = configuration[key];
         if( value == null )
         {
@@ -105,7 +104,7 @@ public static class ClientsApplicationExtensions
         }
         if( value == null ) return hosting.UseDist;
         if( bool.TryParse( value, out var useDist ) ) return useDist;
-        monitor.Warn( $"Invalid '{key}' configuration '{value}' (expecting true or false): client application '{client}' uses its default (UseDist = {hosting.UseDist})." );
+        monitor.Warn( $"Invalid '{key}' configuration '{value}' (expecting true or false): client application '{hosting}' uses its default (UseDist = {hosting.UseDist})." );
         return hosting.UseDist;
     }
 

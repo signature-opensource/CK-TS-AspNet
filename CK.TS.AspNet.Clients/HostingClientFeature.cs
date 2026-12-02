@@ -22,11 +22,10 @@ public sealed class HostingClientFeature : ClientFeature
     /// Initializes a new feature.
     /// </summary>
     /// <param name="client">The client.</param>
-    /// <param name="configuration">The "Local:PartyClient:{Name}:Hosting" configuration section.</param>
     /// <param name="model">The configuration model.</param>
     /// <param name="build">The web build of the client.</param>
-    public HostingClientFeature( PartyClient client, ImmutableConfigurationSection configuration, HostingConfiguration model, IWebAppBuild build )
-        : base( client, configuration )
+    public HostingClientFeature( PartyClient client, HostingConfiguration model, IWebAppBuild build )
+        : base( client )
     {
         Build = build;
         UseDist = model.UseDist;
@@ -36,11 +35,6 @@ public sealed class HostingClientFeature : ClientFeature
     /// Gets the web build of the client: its project, its output, its request path and its dev server.
     /// </summary>
     public IWebAppBuild Build { get; }
-
-    /// <summary>
-    /// Gets the name of the client.
-    /// </summary>
-    public string Name => Client.Name;
 
     /// <summary>
     /// Gets the request path under which the party serves the client ("/" for its default one).
@@ -71,10 +65,10 @@ public sealed class HostingClientFeature : ClientFeature
     protected override void ContributeDescription( ClientDescriptionBuilder builder ) => builder.RequestPath = RequestPath;
 
     /// <summary>
-    /// Returns "Name (RequestPath)".
+    /// Returns "Name (RequestPath)" (the name of the client).
     /// </summary>
     /// <returns>A readable string.</returns>
-    public override string ToString() => $"{Name} ({RequestPath})";
+    public override string ToString() => $"{Client.Name} ({RequestPath})";
 }
 
 /// <summary>
@@ -95,11 +89,11 @@ public sealed class HostingConfiguration : IConfigurationModel
 public sealed class HostingClientFeatureDriver : ClientFeatureDriver<HostingClientFeature, HostingConfiguration>
 {
     /// <inheritdoc />
-    protected override HostingClientFeature? Create( IActivityMonitor monitor, PartyClient client, ImmutableConfigurationSection configuration, HostingConfiguration model )
+    protected override HostingClientFeature? Create( IActivityMonitor monitor, PartyClient client, HostingConfiguration model )
     {
         // The requirements are checked: the web build is here.
         var build = client.GetFeature<IWebAppBuild>();
         Throw.CheckState( build != null );
-        return new HostingClientFeature( client, configuration, model, build );
+        return new HostingClientFeature( client, model, build );
     }
 }

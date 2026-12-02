@@ -3,7 +3,6 @@ using CK.Core;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.StaticFiles;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.FileProviders;
 using System;
 using System.Collections.Generic;
@@ -34,6 +33,7 @@ namespace CK.TypeScript;
 /// on every file, <c>Content-Security-Policy: frame-ancestors 'none'</c> on the HTML files (only that directive: a full policy
 /// is the application's to write, with <c>ContentSecurityPolicy</c>).
 /// </para>
+/// Its model is <see cref="StaticFilesConfiguration"/>:
 /// <code>
 /// "StaticFiles": {
 ///   "HashedFilePattern": "-[A-Z2-7]{8}\\.[A-Za-z0-9.]+$", // The default: a regular expression on the file name.
@@ -59,9 +59,6 @@ public sealed partial class StaticFilesOption : HostingClientOption
     [GeneratedRegex( @"-[A-Z2-7]{8}\.[A-Za-z0-9.]+$", RegexOptions.CultureInvariant )]
     private static partial Regex DefaultHashedFilePattern();
 
-    static readonly string[] _keys = ["HashedFilePattern", "AssetsMaxAge", "ContentSecurityPolicy", "Headers", "ContentTypes",
-                                      "ServeUnknownFileTypes", "DefaultContentType", "RedirectToAppendTrailingSlash"];
-
     readonly Regex _hashedFilePattern = DefaultHashedFilePattern();
     readonly string _assetsCacheControl = _noCache;
     readonly string? _contentSecurityPolicy = _defaultContentSecurityPolicy;
@@ -72,84 +69,49 @@ public sealed partial class StaticFilesOption : HostingClientOption
     readonly bool _redirectToAppendTrailingSlash = true;
 
     /// <summary>
-    /// Initializes a new <see cref="StaticFilesOption"/> from its configuration. An invalid configuration throws.
+    /// Initializes a new <see cref="StaticFilesOption"/> from its (checked) model.
     /// </summary>
-    /// <param name="configuration">The "StaticFiles" section of the hosting. Null for the defaults.</param>
-    public StaticFilesOption( IConfiguration? configuration )
+    /// <param name="configuration">The model of the "StaticFiles" section of the hosting (its defaults when the section is absent or <c>true</c>).</param>
+    public StaticFilesOption( StaticFilesConfiguration configuration )
     {
         var headers = new Dictionary<string, string>( StringComparer.OrdinalIgnoreCase )
         {
             { "X-Content-Type-Options", "nosniff" },
             { "Referrer-Policy", "strict-origin-when-cross-origin" }
         };
-        if( configuration != null )
+        if( configuration.HashedFilePattern != null )
         {
-            foreach( var c in configuration.GetChildren() )
+            _hashedFilePattern = new Regex( configuration.HashedFilePattern, RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds( 100 ) );
+        }
+        if( configuration.AssetsMaxAge is TimeSpan m )
+        {
+            var seconds = (long)m.TotalSeconds;
+            _assetsCacheControl = seconds == 0 ? _noCache : $"public, max-age={seconds}";
+        }
+        if( configuration.ContentSecurityPolicy != null )
+        {
+            _contentSecurityPolicy = configuration.ContentSecurityPolicy.Length == 0 ? null : configuration.ContentSecurityPolicy;
+        }
+        if( configuration.Headers != null )
+        {
+            foreach( var (name, value) in configuration.Headers )
             {
-                if( !_keys.Contains( c.Key ) ) Throw.CKException( $"Unknown \"{c.Key}\": the keys are {_keys.Concatenate()}." );
-            }
-            var pattern = configuration["HashedFilePattern"];
-            if( pattern != null )
-            {
-                try
-                {
-                    _hashedFilePattern = new Regex( pattern, RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds( 100 ) );
-                }
-                catch( ArgumentException ex )
-                {
-                    throw new CKException( $"Invalid \"HashedFilePattern\": '{pattern}' is not a regular expression.", ex );
-                }
-            }
-            var maxAge = configuration["AssetsMaxAge"];
-            if( maxAge != null )
-            {
-                if( !TimeSpan.TryParse( maxAge, CultureInfo.InvariantCulture, out var m ) || m < TimeSpan.Zero )
-                {
-                    Throw.CKException( $"Invalid \"AssetsMaxAge\": '{maxAge}' (a positive TimeSpan is expected, like \"01:00:00\")." );
-                }
-                var seconds = (long)m.TotalSeconds;
-                _assetsCacheControl = seconds == 0 ? _noCache : $"public, max-age={seconds}";
-            }
-            var csp = configuration["ContentSecurityPolicy"];
-            if( csp != null ) _contentSecurityPolicy = csp.Length == 0 ? null : csp;
-            foreach( var h in configuration.GetSection( "Headers" ).GetChildren() )
-            {
-                if( h.Key.Equals( "Cache-Control", StringComparison.OrdinalIgnoreCase )
-                    || h.Key.Equals( "Content-Security-Policy", StringComparison.OrdinalIgnoreCase ) )
-                {
-                    Throw.CKException( $"Invalid \"Headers:{h.Key}\": the {h.Key} header is set by the option (use \"AssetsMaxAge\" or \"ContentSecurityPolicy\")." );
-                }
-                if( h.Value == null ) Throw.CKException( $"Invalid \"Headers:{h.Key}\": a header value is expected (empty to remove it)." );
-                if( h.Value.Length == 0 ) headers.Remove( h.Key );
-                else headers[h.Key] = h.Value;
-            }
-            foreach( var t in configuration.GetSection( "ContentTypes" ).GetChildren() )
-            {
-                if( !t.Key.StartsWith( '.' ) || t.Value == null )
-                {
-                    Throw.CKException( $"Invalid \"ContentTypes:{t.Key}\": an extension (that starts with a dot) and its content type (empty to remove it) are expected." );
-                }
-                if( t.Value.Length == 0 ) _contentTypes.Mappings.Remove( t.Key );
-                else _contentTypes.Mappings[t.Key] = t.Value;
-            }
-            _serveUnknownFileTypes = ReadBool( configuration, "ServeUnknownFileTypes", false );
-            _redirectToAppendTrailingSlash = ReadBool( configuration, "RedirectToAppendTrailingSlash", true );
-            var defaultContentType = configuration["DefaultContentType"];
-            if( defaultContentType != null )
-            {
-                if( defaultContentType.Length == 0 ) Throw.CKException( "Invalid \"DefaultContentType\": a content type is expected." );
-                _defaultContentType = defaultContentType;
+                if( value.Length == 0 ) headers.Remove( name );
+                else headers[name] = value;
             }
         }
+        if( configuration.ContentTypes != null )
+        {
+            foreach( var (extension, contentType) in configuration.ContentTypes )
+            {
+                if( contentType.Length == 0 ) _contentTypes.Mappings.Remove( extension );
+                else _contentTypes.Mappings[extension] = contentType;
+            }
+        }
+        _serveUnknownFileTypes = configuration.ServeUnknownFileTypes;
+        _redirectToAppendTrailingSlash = configuration.RedirectToAppendTrailingSlash;
+        _defaultContentType = configuration.DefaultContentType;
         _headers = headers.ToArray();
-
-        static bool ReadBool( IConfiguration c, string key, bool defaultValue )
-        {
-            var v = c[key];
-            if( v == null ) return defaultValue;
-            if( !bool.TryParse( v, out var b ) ) Throw.CKException( $"Invalid \"{key}\": '{v}' (true or false is expected)." );
-            return b;
-        }
     }
 
     /// <summary>
@@ -202,5 +164,92 @@ public sealed partial class StaticFilesOption : HostingClientOption
             headers[name] = value;
         }
         if( isHtml && _contentSecurityPolicy != null ) headers.ContentSecurityPolicy = _contentSecurityPolicy;
+    }
+}
+
+/// <summary>
+/// The configuration model of the <see cref="StaticFilesOption"/>: every key is optional (the defaults of the option).
+/// </summary>
+public sealed class StaticFilesConfiguration : IConfigurationModel
+{
+    /// <summary>
+    /// Gets the regular expression on the file name of the hashed files (served as immutable). Default: a '-' and 8 base32
+    /// characters before the extension (the esbuild names of the Angular builder).
+    /// </summary>
+    public string? HashedFilePattern { get; init; }
+
+    /// <summary>
+    /// Gets the max-age of the other files (the copied assets). Default: none ("no-cache").
+    /// </summary>
+    public TimeSpan? AssetsMaxAge { get; init; }
+
+    /// <summary>
+    /// Gets the Content-Security-Policy of the HTML files. Default: "frame-ancestors 'none'". Empty: none.
+    /// </summary>
+    public string? ContentSecurityPolicy { get; init; }
+
+    /// <summary>
+    /// Gets the headers added to every file, or removed with an empty value. Cache-Control and Content-Security-Policy
+    /// are set by the option (<see cref="AssetsMaxAge"/>, <see cref="ContentSecurityPolicy"/>).
+    /// </summary>
+    public IReadOnlyDictionary<string, string>? Headers { get; init; }
+
+    /// <summary>
+    /// Gets the content types by extension (that starts with a dot), added or removed with an empty value.
+    /// </summary>
+    public IReadOnlyDictionary<string, string>? ContentTypes { get; init; }
+
+    /// <summary>
+    /// Gets whether the files of an unknown type are served (with the <see cref="DefaultContentType"/>). Default: false.
+    /// </summary>
+    public bool ServeUnknownFileTypes { get; init; }
+
+    /// <summary>
+    /// Gets the content type of the files of an unknown type. Default: "application/octet-stream".
+    /// </summary>
+    public string? DefaultContentType { get; init; }
+
+    /// <summary>
+    /// Gets whether a request of a folder without its trailing slash is redirected. Default: true.
+    /// </summary>
+    public bool RedirectToAppendTrailingSlash { get; init; } = true;
+
+    /// <summary>
+    /// Checks the regular expression, the max-age, the headers, the extensions and the default content type.
+    /// </summary>
+    /// <param name="context">The validation context.</param>
+    public void Validate( IConfigurationValidationContext context )
+    {
+        if( HashedFilePattern != null )
+        {
+            try
+            {
+                _ = new Regex( HashedFilePattern, RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds( 100 ) );
+            }
+            catch( ArgumentException )
+            {
+                context.Error( $"'{context.Path}:HashedFilePattern' is '{HashedFilePattern}': a regular expression is expected." );
+            }
+        }
+        if( AssetsMaxAge < TimeSpan.Zero ) context.Error( $"'{context.Path}:AssetsMaxAge' is '{AssetsMaxAge}': a positive TimeSpan is expected (like \"01:00:00\")." );
+        if( Headers != null )
+        {
+            foreach( var h in Headers.Keys )
+            {
+                if( h.Equals( "Cache-Control", StringComparison.OrdinalIgnoreCase )
+                    || h.Equals( "Content-Security-Policy", StringComparison.OrdinalIgnoreCase ) )
+                {
+                    context.Error( $"'{context.Path}:Headers:{h}': the {h} header is set by the option (use \"AssetsMaxAge\" or \"ContentSecurityPolicy\")." );
+                }
+            }
+        }
+        if( ContentTypes != null )
+        {
+            foreach( var e in ContentTypes.Keys )
+            {
+                if( !e.StartsWith( '.' ) ) context.Error( $"'{context.Path}:ContentTypes:{e}': an extension (that starts with a dot) is expected." );
+            }
+        }
+        if( DefaultContentType?.Length == 0 ) context.Error( $"'{context.Path}:DefaultContentType' is empty: a content type is expected." );
     }
 }
