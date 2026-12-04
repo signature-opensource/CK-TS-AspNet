@@ -6,6 +6,6 @@
     <RootNamespace>CK.AspNet.WebSocketChannel</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="CK.TypeScript" Version="4.0.0-0.ucc.0.ci.126" />
+    <PackageReference Include="CK.TypeScript" Version="4.0.0-0.ucc.0.ci.127" />
   </ItemGroup>
 </Project>
