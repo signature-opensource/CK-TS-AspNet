@@ -11,6 +11,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\CK.TS.AspNet.Clients\CK.TS.AspNet.Clients.csproj" />
-    <PackageReference Include="CK.Testing.Engine.TypeScript" Version="4.0.1-0.configurator.1.ci.18" />
+    <PackageReference Include="CK.Testing.Engine.TypeScript" Version="4.0.1-0.configurator.1.ci.19" />
   </ItemGroup>
 </Project>
