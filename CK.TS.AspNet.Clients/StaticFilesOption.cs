@@ -170,6 +170,7 @@ public sealed partial class StaticFilesOption : HostingClientOption
 /// <summary>
 /// The configuration model of the <see cref="StaticFilesOption"/>: every key is optional (the defaults of the option).
 /// </summary>
+[ConfigurationModel]
 public sealed class StaticFilesConfiguration : IConfigurationModel
 {
     /// <summary>

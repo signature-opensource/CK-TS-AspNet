@@ -74,6 +74,7 @@ public sealed class HostingClientFeature : ClientFeature
 /// <summary>
 /// The configuration model of the "Hosting" client feature (its options are next to its keys).
 /// </summary>
+[ConfigurationModel]
 public sealed class HostingConfiguration : IConfigurationModel
 {
     /// <summary>
