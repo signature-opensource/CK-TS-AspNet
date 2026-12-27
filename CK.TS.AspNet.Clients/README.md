@@ -17,8 +17,8 @@ a client is a bag of client features. A client application served by its party h
 
 ```jsonc
 "Local": { "PartyClient": {
-  "App":     { "TypeScript": true, "NgApp": { "RequestPath": "/", "DevServerPort": 4200 }, "Hosting": true },
-  "MiniApp": { "TypeScript": true, "NgApp": { "DevServerPort": 4201 }, "Hosting": { "UseDist": true, "StaticFiles": { "AssetsMaxAge": "01:00:00" } } } } }
+  "App":     { "NgApp": { "RequestPath": "/", "DevServerPort": 4200 }, "Hosting": true },
+  "MiniApp": { "NgApp": { "DevServerPort": 4201 }, "Hosting": { "UseDist": true, "StaticFiles": { "AssetsMaxAge": "01:00:00" } } } } }
 ```
 
 The "Hosting" feature requires the "HttpEndpoint" feature of its party (its endpoint serves the client) and the web
